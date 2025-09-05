@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Blow Detection</title>
+</head>
+<body>
+  <h1>Blow to blow out the candle 🕯️</h1>
+  <p id="status">Waiting for blow...</p>
+  <script>
+    async function startBlowDetection() {
+      const status = document.getElementById("status");
+
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const analyser = audioContext.createAnalyser();
+      const source = audioContext.createMediaStreamSource(stream);
+      source.connect(analyser);
+
+      analyser.fftSize = 1024; // more detailed frequency data
+      const freqData = new Uint8Array(analyser.frequencyBinCount);
+
+      let blowStart = null;
+      const minBlowDuration = 200; // ms
+
+      function detectBlow() {
+        analyser.getByteFrequencyData(freqData);
+
+        // Focus on low frequencies (first ~30 bins)
+        let lowFreqEnergy = 0;
+        for (let i = 0; i < 30; i++) {
+          lowFreqEnergy += freqData[i];
+        }
+        lowFreqEnergy = lowFreqEnergy / 30;
+
+        if (lowFreqEnergy > 50) {
+          if (!blowStart) blowStart = Date.now();
+        } else {
+          blowStart = null;
+        }
+
+        // If sound is sustained for > 200ms, treat as blow
+        if (blowStart && Date.now() - blowStart > minBlowDuration) {
+          status.textContent = "🔥 Candle Blown Out!";
+          blowStart = null; // reset after detection
+        }
+
+        requestAnimationFrame(detectBlow);
+      }
+
+      detectBlow();
+    }
+
+    startBlowDetection();
+  </script>
+</body>
+</html>
